@@ -1,0 +1,164 @@
+---
+task_name: __
+description: __
+
+deterministic: true
+manual_seed: 0
+
+datamodule:
+    module: src.datamodules.datamodule
+    main: DataModule
+    args:
+        seed: 0
+        # 新增：数据增强配置
+        transforms:
+            strong: # 强视图：转频谱 + SpecAugment
+                sr: 32000
+                n_fft: 1024
+                win_length: 1024
+                hop_length: 320
+                n_mels: 128
+                f_min: 50
+                f_max: 14000
+                spec_augment:
+                    freq_mask_param: 24
+                    time_mask_param: 192
+            weak: # 弱视图：只转频谱
+                sr: 32000
+                n_fft: 1024
+                win_length: 1024
+                hop_length: 320
+                n_mels: 128
+                f_min: 50
+                f_max: 14000
+        train_dataloader:
+            batch_size: 16
+            num_workers: 6
+            persistent_workers: false
+            dataset:
+                module: src.datamodules.dataset.s5.dataset_s5
+                main: DatasetS5
+                args:
+                    config:
+                        spatialscaper:
+                            foreground_dir: "data/dev_set/sound_event/train"
+                            background_dir: "data/dev_set/noise/train"
+                            rir_dir: "data/dev_set/room_ir/train"
+                            interference_dir: "data/dev_set/interference/train"
+                            duration: 10.0
+                            sr: 32000
+                            max_event_overlap: 3
+                            ref_db: -50
+                            return_dry: false
+                            return_wet: false
+                            return_ir: false
+                            return_background: false
+                            ref_channel: -1
+                            spatialize_direct_path_time_ms: null
+                        snr_range: [5, 20]
+                        nevent_range: [1, 3]
+                        inteference_snr_range: [0, 15]
+                        ninterference_range: [1, 2]
+                        dataset_length: 600
+                        shuffle_label: false
+                    n_sources: 3
+                    label_set: dcase2025t4
+                    return_dry: false
+                    label_vector_mode: multihot
+                    checking: false
+        val_dataloader:
+            batch_size: 16
+            num_workers: 6
+            persistent_workers: false
+            dataset:
+                module: src.datamodules.dataset.s5.dataset_s5
+                main: DatasetS5
+                args:
+                    config: 'data/dev_set/metadata/valid.json'
+                    n_sources: 3
+                    label_set: dcase2025t4
+                    return_dry: false
+                    label_vector_mode: multihot
+                    checking: false
+lightning_module:
+    module: src.training.lightningmodule.audio_tagging
+    main: AudioTagging
+    args:
+        model:
+            module: src.models.m2dat.m2dat
+            main: M2dAt
+            args:
+                weight_file: checkpoint/m2d_as_vit_base-80x1001p16x16p32k-240413_AS-FT_enconly/weights_ep69it3124-0.47998.pth
+                finetuning_layers: 12_blocks
+                num_classes: 18
+                ref_channel: 0
+                self_distill: true
+                use_teacher_ema: true        # 启用 EMA 老师
+                # head_norm_type: "layernorm"
+                distill_blocks: "9,10"       # 或 "10"
+                temperature: 1.5             # 或 1.0
+                alpha_kd: 0.1               # 再小一点
+                alpha_self_kd: 0.05 
+                beta_feat: 0.005
+                gamma_aux: 0.05               # 降低辅助监督
+                kd_target: "prob"            # 概率层 KD
+                aug_mode: 'teacher'
+                ema_decay: 0.999
+        loss:
+            module: src.training.loss.bce
+            main: get_loss_func
+        optimizer:
+            module: torch.optim
+            main: AdamW
+            args:
+                params: null # assigned in src.training.label_query_separation
+                lr: 0.00001
+                betas: [0.9, 0.999]
+                eps: 0.00000001
+                weight_decay: 0.0
+                amsgrad: true
+        is_validation: true
+train:
+  callbacks:
+    - name: kd_schedule
+      module: src.training.callbacks.kd_schedule
+      main: KDSchedule
+      args:
+        # mode: epoch
+        warmup_epochs: 30
+        decay_start: 300         # 推迟到靠后阶段再衰减
+        final_alpha: 0.0         # 末段基本关闭 KD（或设 0.0）
+    -
+      name: best_ckpt
+      module: lightning.pytorch.callbacks
+      main: ModelCheckpoint
+      args:
+        every_n_epochs: 1
+        filename: "best-total-epoch={epoch:04d}"     # 不包含带“/”的指标名
+        save_top_k: 1
+        save_last: False
+        monitor: epoch_val/loss
+        mode: min
+        dirpath: "checkpoints/m2dat_sd/best_total"
+
+    - name: best_main_ckpt
+      module: lightning.pytorch.callbacks
+      main: ModelCheckpoint
+      args:
+        every_n_epochs: 1
+        # 修改：手动指定格式，并禁用自动插入
+        # 注意：这里引用 epoch_val/loss_main 时，大括号内直接写 key 即可
+        filename: "best-main-epoch={epoch:04d}-main_loss={epoch_val/loss_main:.4f}"
+        auto_insert_metric_name: False  # <--- 关键参数：禁止自动插入键名
+        save_top_k: 7
+        save_last: False
+        monitor: epoch_val/loss_main
+        mode: min
+        dirpath: "checkpoints/m2dat_sd/best_main"
+  trainer:
+    module: lightning.pytorch
+    main: Trainer
+    args:
+      max_epochs: 700
+      check_val_every_n_epoch: 1  # <--- 加上这一行，强制每个 epoch 结束后验证
+      limit_val_batches: 1.0    # 确保没有被设为 0

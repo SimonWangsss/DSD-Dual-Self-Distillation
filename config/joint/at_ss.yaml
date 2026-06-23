@@ -1,0 +1,191 @@
+---
+task_name: joint_at_ss
+description: AT+SS 两塔联合微调（detach 条件，稳起步）
+
+deterministic: True
+manual_seed: 0
+
+datamodule:
+  module: src.datamodules.datamodule
+  main: DataModule
+  args:
+    train_dataloader:
+      batch_size: 8
+      num_workers: 5
+      persistent_workers: false
+      dataset:
+        module: src.datamodules.dataset.s5.dataset_s5
+        main: DatasetS5
+        args:
+          config:
+            spatialscaper:
+              foreground_dir: "data/dev_set/sound_event/train"
+              background_dir: "data/dev_set/noise/train"
+              rir_dir: "data/dev_set/room_ir/train"
+              interference_dir: "data/dev_set/interference/train"
+              duration: 10.0
+              sr: 32000
+              max_event_overlap: 3
+              ref_db: -50
+              return_dry: true
+              ref_channel: 0
+              spatialize_direct_path_time_ms: [6, 50]    # 必需：dry_sources 所需的直达路径窗口
+            snr_range: [5, 20]
+            nevent_range: [1, 3]
+            inteference_snr_range: [0, 15]
+            ninterference_range: [1, 2]
+            dataset_length: 600
+            shuffle_label: false
+          n_sources: 3
+          label_set: dcase2025t4
+          return_dry: true
+          label_vector_mode: concat
+          checking: false
+    val_dataloader:
+      batch_size: 8
+      num_workers: 5
+      persistent_workers: false
+      dataset:
+        module: src.datamodules.dataset.s5.dataset_s5
+        main: DatasetS5
+        args:
+          config: 'data/dev_set/metadata/valid.json'
+          n_sources: 3
+          label_set: dcase2025t4
+          return_dry: true
+          label_vector_mode: concat
+          checking: false
+
+lightning_module:
+  module: src.training.lightningmodule.joint_at_ss
+  main: JointATSSLightning
+  args:
+    # -------- 模型部分 (只训练标签塔) --------
+    model:
+      module: src.models.joint.joint_at_ss
+      main: JointAtSS
+      args:
+        tagger:
+          module: src.models.m2dat.m2dat
+          main: M2dAt
+          args:
+            weight_file: checkpoint/m2d_as_vit_base-80x1001p16x16p32k-240413_AS-FT_enconly/weights_ep69it3124-0.47998.pth
+            num_classes: 18
+            finetuning_layers: 12_blocks
+            ref_channel: 0
+        separator:
+          module: src.models.resunet2.resunet_mod
+          main: ResUNet30
+          args:
+            input_channels: 4
+            output_channels: 1
+            target_sources_num: 3
+            label_len: 54
+        num_classes: 18
+        nsources: 3
+        rho: 0.7
+        detach_cond: true             # 先不把 L_sep 梯度回传到 AT
+        ref_channel: 0
+        freeze_tagger: false          # 训练 AT（head）
+        freeze_separator: true        # 冻结 SS，聚焦 AT
+        skip_separator: true          # 新增: 完全跳过 SS 前向(省时)
+    loss:
+      module: src.training.loss.snr_masked
+      main: get_loss_func
+    loss_tag:
+      module: src.training.loss.bce
+      main: get_loss_func
+    optimizer:
+      module: torch.optim
+      main: AdamW
+      args:
+        params: null
+        lr: 0.000005
+        betas: [0.9, 0.999]
+        eps: 1.0e-8
+        weight_decay: 0.0
+        amsgrad: true
+    separator_ckpt: "checkpoint/separator.ckpt"
+    tagger_ckpt: "checkpoint/tagger.ckpt"
+    # 调整损失权重：更重视 AT
+    w_sep: 0.5
+    w_tag: 1.0
+    is_validation: true
+
+train:
+  callbacks:
+    # 最优 tag
+    - name: ckpt_tag
+      module: lightning.pytorch.callbacks
+      main: ModelCheckpoint
+      args:
+        dirpath: tf_logs/checkpoints/tag         # 各自子目录，避免 last-vN
+        every_n_epochs: 1
+        filename: "best_tag-{epoch}"
+        save_top_k: 1
+        save_last: true                          # 该目录下会生成 tag/last.ckpt
+        monitor: epoch_val/L_tag
+        mode: min
+
+    # 最优 CA-SDRi
+    - name: ckpt_sdri
+      module: lightning.pytorch.callbacks
+      main: ModelCheckpoint
+      args:
+        dirpath: tf_logs/checkpoints/sdri
+        every_n_epochs: 1
+        filename: "best_sdri-{epoch}"
+        save_top_k: 1
+        save_last: true
+        monitor: epoch_val/CA-SDRi
+        mode: max
+
+    # 最优 loss
+    - name: ckpt_loss
+      module: lightning.pytorch.callbacks
+      main: ModelCheckpoint
+      args:
+        dirpath: tf_logs/checkpoints/loss
+        every_n_epochs: 1
+        filename: "best_loss-{epoch}"
+        save_top_k: 1
+        save_last: true
+        monitor: epoch_val/loss
+        mode: min
+
+    # 新增：每 100 epoch 固定保存（不看指标，全部保留）
+    - name: ckpt_every100
+      module: lightning.pytorch.callbacks
+      main: ModelCheckpoint
+      args:
+        dirpath: tf_logs/checkpoints/periodic
+        every_n_epochs: 100
+        filename: "epoch={epoch:04d}"            # epoch=0100.ckpt, 0200...
+        save_top_k: -1                           # 触发就保存，不删历史
+        save_last: false                         # 不再保存 last（已有上面三个）
+
+    - name: tqdm
+      module: lightning.pytorch.callbacks
+      main: TQDMProgressBar
+      args: { refresh_rate: 1, process_position: 0 }
+  trainer:
+    module: lightning.pytorch
+    main: Trainer
+    args:
+      accelerator: auto
+      devices: auto
+      precision: 32-true
+      strategy: ddp_find_unused_parameters_true
+      logger: null
+      max_epochs: 500            # 跑 3–5 个 epoch 做小验证
+      limit_train_batches: null # 取消小步限制
+      limit_val_batches: null
+      num_sanity_val_steps: 0
+      check_val_every_n_epoch: 1
+      val_check_interval: 1.0
+      enable_checkpointing: true
+      enable_progress_bar: true
+      enable_model_summary: true
+      log_every_n_steps: 50
+      sync_batchnorm: true
+      gradient_clip_val: 0.5

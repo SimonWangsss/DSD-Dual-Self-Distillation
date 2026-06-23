@@ -1,0 +1,53 @@
+dataset:
+    module: "src.datamodules.dataset.s5.dataset_s5_waveform"
+    main: "DatasetS5Waveform"
+    args:
+        soundscape_dir: 'data/dev_set/test/soundscape'
+        oracle_target_dir: 'data/dev_set/test/oracle_target'
+        estimate_target_dir: 'data/dev_set/test/estimate_target_resunetk'
+        n_sources: 3
+        label_set: "dcase2025t4"
+        label_vector_mode: "concat"
+        sr: 32000
+
+model:
+    module: "src.models.s5.s5"
+    main: "S5"
+    args:
+        label_set: "dcase2025t4"
+        tagger_ckpt: 'checkpoint/tagger.ckpt'
+        separator_ckpt: 'checkpoint/separator.ckpt'
+
+        tagger_config:
+            module: "src.models.ensemble.prob_ensemble"
+            main: "ProbEnsemble"
+            args:
+                merge: avg_logits
+                weights: [0.5, 0.5]
+                submodels:
+                    m2d:
+                        module: src.models.m2dat.m2dat
+                        main: M2dAt
+                        args:
+                            weight_file: "checkpoint/m2d_as_vit_base-80x1001p16x16p32k-240413_AS-FT_enconly/weights_ep69it3124-0.47998.pth"
+                            finetuning_layers: 2_blocks
+                            adapter_dim: 64
+                            num_classes: 18
+                            ref_channel: 0
+                    cnn:
+                        module: src.models.cnn.simple_cnn6
+                        main: SimpleCNN6
+                        args:
+                            weight_file: null
+                            num_classes: 18
+                            ref_channel: 0
+                            base_channels: 64
+
+        separator_config:
+            module: "src.models.resunet2.resunet_mod"
+            main: "ResUNet30"
+            args:
+                input_channels: 4
+                output_channels: 1
+                target_sources_num: 3
+                label_len: 54

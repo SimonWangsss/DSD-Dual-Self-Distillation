@@ -1,0 +1,54 @@
+*.pyc
+__pycache__/
+.ipynb_checkpoints/
+
+# Model weights and training artifacts
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.log
+events.out.tfevents.*
+wandb/
+tf_logs/
+logs/
+
+# Local data and experiment workspaces
+data/
+workspace/
+checkpoint/
+evaluation_out/
+upload/
+dcase2025_task4_evaluator/
+
+# Local experiment launchers. Keep the published recipe only.
+bash/*.bash
+bash/*.sh
+!bash/sd_11_23_2.bash
+bash_eva/
+bash_finetune/
+
+# Generated analysis figures and notebooks
+*.pdf
+!LISENCEv2.2.pdf
+*.png
+*.jpg
+*.jpeg
+*.npy
+*.npz
+*.ipynb
+attention_heads*/
+t-SNE/
+
+# Local debug scratch files with hard-coded experiment paths
+check.py
+tomel.py
+test.ipynb
+* copy.py
+* copy 2.py
+* copy.yaml
+src/evaluation/attention_map.py
+src/evaluation/attention_trace.py
+src/evaluation/debug_hook.py
+src/evaluation/compare.sh
+src/visualize.sh
