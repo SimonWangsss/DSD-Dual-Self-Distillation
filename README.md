@@ -1,6 +1,7 @@
-# Spatial Semantic Segmentation of Sound Scenes
+# DSD: Dual Self-Distillation for Robust Audio Tagging
 
-This is a baseline implementation for the [DCASE2025 Challenge Task 4: Spatial Semantic Segmentation of Sound Scenes](https://dcase.community/challenge2025/task-spatial-semantic-segmentation-of-sound-scenes).
+This repository contains the official implementation of **DSD: Dual Self-Distillation for Robust Audio Tagging**.
+The code builds on the [DCASE2025 Challenge Task 4: Spatial Semantic Segmentation of Sound Scenes](https://dcase.community/challenge2025/task-spatial-semantic-segmentation-of-sound-scenes) baseline and improves the M2D-based audio tagging model with dual self-distillation.
 
 [DCASE2025 Challenge](https://dcase.community/challenge2025/index) provides an overview of the challenge tasks.
 
@@ -121,8 +122,8 @@ python verify.py --source_dir .
 ## Training
 
 All the TensorBoard log and model checkpoint will be saved to `workspace`.
-### M2D Double-Distillation Audio Tagging Model
-This fork adds a double-distillation training recipe for the M2D-based audio tagging model. The main recipe is:
+### M2D Dual Self-Distillation Audio Tagging Model
+This repository adds a dual self-distillation training recipe for the M2D-based audio tagging model. The main recipe is:
 ```
 bash bash/sd_11_23_2.bash
 ```
@@ -201,10 +202,41 @@ python -m src.evaluation.evaluate -c src/evaluation/eval_configs/m2d_resunetk.ya
 python -m src.evaluation.evaluate -c src/evaluation/eval_configs/m2d_resunet.yaml --generate_waveform
 ```
 To evaluate other model checkpoints, specify their paths under `tagger_ckpt` and `separator_ckpt` in the corresponding config files located in `src/evaluation/eval_configs`.
-# Citation
+## Acknowledgements
 
-If you use this system, please cite the following papers:
+This codebase is based on the official DCASE 2025 Task 4 baseline system. We thank the baseline authors and the DCASE 2025 Task 4 organizers for releasing the dataset, evaluation protocol, and reference implementation.
 
-+ Binh Thien Nguyen, Masahiro Yasuda, Daiki Takeuchi, Daisuke Niizumi, Yasunori Ohishi, Noboru Harada, ”Baseline Systems and Evaluation Metrics for Spatial Semantic Segmentation of Sound Scenes,” in arXiv preprint arXiv 2503.22088, 2025, available at [URL](https://arxiv.org/abs/2503.22088).
+## Citation
 
-+ Masahiro Yasuda, Binh Thien Nguyen, Noboru Harada, Romain Serizel, Mayank Mishra, Marc Delcroix, Shoko Araki, Daiki Takeuchi, Daisuke Niizumi, Yasunori Ohishi, Tomohiro Nakatani, Takao Kawamura, Nobutaka Ono, ”Description and discussion on DCASE 2025 challenge task 4: Spatial Semantic Segmentation of Sound Scenes,” in arXiv preprint arXiv:xxxx.xxxx, 2025, available at [URL]().
+If you use this repository, please cite our DSD paper and the DCASE 2025 Task 4 baseline papers:
+
++ Sen Wang, Feng Zhou, Zhicheng Zhang, Zehao Wang, Jianqin Yin, "DSD: Dual Self-Distillation for Robust Audio Tagging," 2026.
+
++ Binh Thien Nguyen, Masahiro Yasuda, Daiki Takeuchi, Daisuke Niizumi, Yasunori Ohishi, Noboru Harada, "Baseline Systems and Evaluation Metrics for Spatial Semantic Segmentation of Sound Scenes," arXiv preprint arXiv:2503.22088, 2025, available at [https://arxiv.org/abs/2503.22088](https://arxiv.org/abs/2503.22088).
+
++ Masahiro Yasuda, Binh Thien Nguyen, Noboru Harada, Romain Serizel, Mayank Mishra, Marc Delcroix, Shoko Araki, Daiki Takeuchi, Daisuke Niizumi, Yasunori Ohishi, Tomohiro Nakatani, Takao Kawamura, Nobutaka Ono, "Description and discussion on DCASE 2025 challenge task 4: Spatial Semantic Segmentation of Sound Scenes," arXiv preprint arXiv:2506.10676, 2025, available at [https://arxiv.org/pdf/2506.10676v1](https://arxiv.org/pdf/2506.10676v1).
+
+BibTeX:
+
+```bibtex
+@misc{wang2026dsd,
+  title  = {DSD: Dual Self-Distillation for Robust Audio Tagging},
+  author = {Wang, Sen and Zhou, Feng and Zhang, Zhicheng and Wang, Zehao and Yin, Jianqin},
+  year   = {2026},
+  note   = {Manuscript}
+}
+
+@article{nguyen2025baseline,
+  title   = {Baseline Systems and Evaluation Metrics for Spatial Semantic Segmentation of Sound Scenes},
+  author  = {Nguyen, Binh Thien and Yasuda, Masahiro and Takeuchi, Daiki and Niizumi, Daisuke and Ohishi, Yasunori and Harada, Noboru},
+  journal = {arXiv preprint arXiv:2503.22088},
+  year    = {2025}
+}
+
+@article{yasuda2025description,
+  title   = {Description and discussion on DCASE 2025 challenge task 4: Spatial Semantic Segmentation of Sound Scenes},
+  author  = {Yasuda, Masahiro and Nguyen, Binh Thien and Harada, Noboru and Serizel, Romain and Mishra, Mayank and Delcroix, Marc and Araki, Shoko and Takeuchi, Daiki and Niizumi, Daisuke and Ohishi, Yasunori and Nakatani, Tomohiro and Kawamura, Takao and Ono, Nobutaka},
+  journal = {arXiv preprint arXiv:2506.10676},
+  year    = {2025}
+}
+```
