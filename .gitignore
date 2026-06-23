@@ -24,7 +24,6 @@ dcase2025_task4_evaluator/
 # Local experiment launchers. Keep the published recipe only.
 bash/*.bash
 bash/*.sh
-!bash/sd_11_23_2.bash
 bash_eva/
 bash_finetune/
 

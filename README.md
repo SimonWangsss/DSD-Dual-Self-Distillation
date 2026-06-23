@@ -54,20 +54,21 @@ Part of `src/modules/spatialscaper2` originates from  https://github.com/iranrom
 ### Setting
 Clone repository
 ```
-git clone https://github.com/nttcslab/dcase2025_task4_baseline.git
-cd dcase2025_task4_baseline
+git clone https://github.com/SimonWangsss/DSD-Dual-Self-Distillation.git
+cd DSD-Dual-Self-Distillation
 ```
 Install environment
 ```
 # Using conda
 conda env create -f environment.yml
-conda activate dcase2025t4
+conda activate dsd-audio-tagging
 
 # Or using pip (python=3.11)
-python -m venv dcase2025t4
-source dcase2025t4/bin/activate
+python -m venv dsd-audio-tagging
+source dsd-audio-tagging/bin/activate
 pip install -r requirements.txt
 ```
+`environment.yml` records the conda environment used for the DSD experiments, including Python 3.11, PyTorch 2.5.1, and CUDA 12.1. `requirements.txt` is a lighter pip-oriented dependency list extracted from the same environment.
 Install SpatialScaper
 ```
 git clone https://github.com/iranroman/SpatialScaper.git
@@ -88,9 +89,8 @@ wget -i dev_set_zenodo.txt
 zip -s 0 DCASE2025Task4Dataset.zip --out unsplit.zip
 unzip unsplit.zip
 
-# Place the dev_set in dcase2025_task4_bas/data folder
-ln -s "$(pwd)/final_0402_1/DCASE2025Task4Dataset/dev_set" /path/to/dcase2025_task4_bas
-eline/data
+# Place the dev_set in DSD-Dual-Self-Distillation/data folder
+ln -s "$(pwd)/final_0402_1/DCASE2025Task4Dataset/dev_set" /path/to/DSD-Dual-Self-Distillation/data
 ```
 In addition to the recorded data, sound events are also added from other dataset as
 ```
@@ -109,13 +109,13 @@ for X in $(seq -w 001 107); do
 done
 
 # Add data
-cd dcase2025_task4_baseline
+cd DSD-Dual-Self-Distillation
 bash add_data.sh --semhear_path /path/to/BinauralCuratedDataset --ears_path /path/to/EARS
 ```
 
 Verifying data folder structure
 ```
-cd dcase2025_task4_baseline
+cd DSD-Dual-Self-Distillation
 python verify.py --source_dir .
 ```
 
@@ -125,14 +125,14 @@ All the TensorBoard log and model checkpoint will be saved to `workspace`.
 ### M2D Dual Self-Distillation Audio Tagging Model
 This repository adds a dual self-distillation training recipe for the M2D-based audio tagging model. The main recipe is:
 ```
-bash bash/sd_11_23_2.bash
+bash scripts/train_dsd_audio_tagging.sh
 ```
 
 The script launches:
 ```
 python -m src.train \
-  -c config/label/m2dat_head_blks_sd.yaml \
-  -w workspace/label/sd_11_23_2 \
+  -c config/label/dsd_m2dat_audio_tagging.yaml \
+  -w workspace/label/dsd_m2dat \
   -r workspace/label/m2dat_head/checkpoints/epoch=4.ckpt
 ```
 
@@ -140,14 +140,14 @@ The corresponding implementation is mainly in:
 - `src/models/m2dat/m2dat.py`
 - `src/training/lightningmodule/audio_tagging.py`
 - `src/training/callbacks/kd_schedule.py`
-- `config/label/m2dat_head_blks_sd.yaml`
+- `config/label/dsd_m2dat_audio_tagging.yaml`
 
 Large local artifacts such as datasets, checkpoints, TensorBoard logs, generated audio, and experiment workspaces are intentionally excluded from git. Put released checkpoints in GitHub Releases, Hugging Face, or Zenodo, and link them here.
 
 ### Audio Tagging Model
 Before training, checkpoint of the M2D model should be downloaded as
 ```
-cd dcase2025_task4_baseline
+cd DSD-Dual-Self-Distillation
 wget -P checkpoint https://github.com/nttcslab/m2d/releases/download/v0.3.0/m2d_as_vit_base-80x1001p16x16p32k-240413_AS-FT_enconly.zip
 unzip checkpoint/m2d_as_vit_base-80x1001p16x16p32k-240413_AS-FT_enconly.zip -d checkpoint
 ```
@@ -176,7 +176,7 @@ python -m src.train -c config/separation/resunetk.yaml -w workspace/separation
 There are three checkpoints for the two baseline systems, corresponding to the ATg model and two variants of the SS models described above.
 These can be downloaded from the release [version e.g., v1.0.0] and placed in the `checkpoint` folder as
 ```
-cd dcase2025_task4_baseline
+cd DSD-Dual-Self-Distillation
 wget -P checkpoint https://github.com/nttcslab/dcase2025_task4_baseline/releases/download/v1.0.0/baseline_checkpoint.zip
 unzip checkpoint/baseline_checkpoint.zip -d checkpoint
 ```

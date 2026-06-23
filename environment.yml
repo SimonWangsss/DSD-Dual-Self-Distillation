@@ -1,4 +1,4 @@
-name: dcase2025t4
+name: dsd-audio-tagging
 channels:
   - pytorch
   - nvidia

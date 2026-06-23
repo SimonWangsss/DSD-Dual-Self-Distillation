@@ -12,13 +12,13 @@ This repository should publish the reproducible source code and recipes, not loc
 - `config/`
 - `tools/`
 - `tuning/`
-- `bash/sd_11_23_2.bash`
+- `scripts/train_dsd_audio_tagging.sh`
 - `dev_set_zenodo.txt` and `eval_set_zenodo.txt`, if present
 
-## Key files for the M2D double-distillation work
+## Key files for the M2D dual self-distillation work
 
-- `config/label/m2dat_head_blks_sd.yaml`
-- `bash/sd_11_23_2.bash`
+- `config/label/dsd_m2dat_audio_tagging.yaml`
+- `scripts/train_dsd_audio_tagging.sh`
 - `src/models/m2dat/m2dat.py`
 - `src/training/lightningmodule/audio_tagging.py`
 - `src/training/callbacks/kd_schedule.py`
@@ -41,7 +41,7 @@ This repository should publish the reproducible source code and recipes, not loc
 
 ## Uploading weights
 
-GitHub git history is not a good place for trained checkpoints. If you want to release `upload/m2dat.ckpt` or the best checkpoint from `workspace/label/sd_11_23_2`, upload it as a GitHub Release asset or to Hugging Face/Zenodo, then add the download URL to `README.md`.
+GitHub git history is not a good place for trained checkpoints. If you want to release `upload/m2dat.ckpt` or the best checkpoint from `workspace/label/dsd_m2dat`, upload it as a GitHub Release asset or to Hugging Face/Zenodo, then add the download URL to `README.md`.
 
 ## Suggested GitHub workflow
 
